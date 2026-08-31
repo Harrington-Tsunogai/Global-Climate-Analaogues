@@ -1,0 +1,170 @@
+================================================================================
+Code and data for:
+"Global patterns of climate displacement and novel climate emergence"
+================================================================================
+
+This repository contains the analysis scripts and the principal result files
+behind every figure and table of the manuscript and its Supplementary
+Information.
+
+The scripts were revised by Claude Fable (Anthropic). Generative AI was used
+for revising and re-organizing the scripts for publication.
+
+--------------------------------------------------------------------------------
+LAYOUT
+--------------------------------------------------------------------------------
+scripts/analogues/       input preparation and the Wasserstein analogue search
+scripts/quantile_null/   the quantile-matched precipitation null of the sigma test
+scripts/agreement/       per-model agreement and the threshold sweep
+scripts/novelty/         novelty maps, attribution, and Koppen-Geiger analyses
+scripts/statistics/      distance, displacement, correlation, and outlier statistics
+scripts/kmeans/          global k-medoids clustering of the displacement field
+scripts/kmeans_region/   the nine regional k-medoids refits
+scripts/manuscript/      composition of the final manuscript display items
+results/                 principal NetCDF result files (see bottom of this note)
+
+Every script writes its outputs into data/, graphs/, or tables/ folders created
+next to itself, and later stages read those locations, so the directory layout
+must be kept as it is. Scripts are run as
+    python <script.py> [--help for options]
+from any working directory.
+
+Requirements: Python 3 with numpy, scipy, pandas, xarray, netCDF4, dask,
+matplotlib, cartopy, pillow, and requests. The Wasserstein search (w1) requires
+a CUDA GPU with CuPy; the clustering stages use the GPU when available and fall
+back to CPU. The ISIMIP3b archive location is taken from the environment
+variable CLIMATE_WD_ISIMIP (default: isimip_archive/ in this repository).
+
+--------------------------------------------------------------------------------
+RUN ORDER AND WHAT EACH SCRIPT GENERATES
+--------------------------------------------------------------------------------
+Figure/table numbers refer to the manuscript (Fig. 1-6) and the Supplementary
+Information (Figs. S1-S31, Tables S1-S10). Table S1 (ensemble members) is
+compiled from the literature and has no generating script.
+
+STAGE 1 - input data (scripts/analogues)
+  i1_isimip_download.py     downloads the ISIMIP3b bias-adjusted inputs
+                            (monthly pr, daily tasmax/tasmin, land-sea masks)
+                            into the archive directory
+  i2_aggregate_monthly.py   monthly means of the daily tasmax/tasmin files
+  i3_prepare_products.py    30-year feature series, climatological means,
+                            interannual variability, and the 1.0/2.0 degree
+                            aggregations used by the resolution experiment
+
+STAGE 2 - analogue search and the production null
+  analogues/w1_wasserstein_analogues.py
+                            exhaustive GPU Wasserstein analogue search;
+                            writes the analogue products (one file per
+                            scenario, plus per-model top-50 candidate lists);
+                            repeat with the 1.0 and 2.0 degree products for
+                            the resolution experiment
+  quantile_null/q1_pr_nonnormality.py   evidence of precipitation ICV
+                            non-normality -> Fig. S29
+  quantile_null/q2_qm_sigma.py          the quantile-matched sigma
+                            recomputation (validation chain of the null)
+  analogues/w2_qm_null_products.py      promotes the quantile-matched null
+                            into the analogue products; archives the
+                            log-transform null for the sensitivity comparison
+  quantile_null/q3_qm_compare.py        comparison of the two precipitation
+                            normalizations -> Figs. S30-S31, Table S9 data
+
+STAGE 3 - novelty and Koppen-Geiger (scripts/novelty)
+  novel_koppen_analysis.py  Koppen classes of present/future normals, novel
+                            mask, per-model agreement -> the
+                            results/koppen_novelty files, Table S4 data
+  n1_novel_climate_types.py Fig. S8; type-retention tables (Table S4 data)
+  n5_displacement_components.py  per-feature decomposition of the climatic
+                            difference (input of Fig. 2)
+  n6_novelty_indices.py     the six-way attribution classification (Fig. 2)
+  n8_sigma_threshold_levels.py   Fig. 1 (sigma-band maps); threshold-area
+                            table (Table S4 data)
+  n10_koppen_world_maps.py  Fig. S7
+
+STAGE 4 - statistics (scripts/statistics)
+  c1_dissimilarity_maps.py  Fig. S25 (full-range sigma field)
+  c2_analogue_summary.py    Fig. S10; analogue-distance statistics
+                            (Table S2 data)
+  c5_elevation_dissimilarity.py  elevation sampling from the W5E5 orography
+                            (helper used by the Fig. 4 machinery)
+  c7_compare_resolution.py  the 1.0/2.0 degree comparison ->
+                            resolution_stats.csv (Fig. S28, Table S8 data)
+  c9_koppen_flow.py         the Koppen flow computation (used by Fig. 3/S9)
+  c15_model_dt_novelty.py   Fig. S4; per-model warming (Table S2 data)
+  c16_novelty_topography.py elevation-novelty permutation tests
+                            (Table S3 data)
+  c17_analogue_climate_shifts.py  Figs. S6a-c
+  c18_shift_novelty_scatter.py    displacement-novelty scatter
+                            (used by Fig. 4d-f)
+  c19_wd_sigma_correlation.py     Figs. S5a-c; metric-correlation table
+                            (Table S7 data)
+  c20_elevation_shift_boxplot.py  elevation-band displacement distributions
+                            (Fig. 4a-c source)
+  c21_wd_outlier_cells.py   Fig. S26; hyper-arid outlier tables (Table S7)
+  c22_latitude_shift_stats.py     latitudinal displacement statistics
+                            (Table S3 data)
+  c23_precip_cv_maps.py     Fig. S27
+
+STAGE 5 - model agreement (scripts/agreement)
+  d1_compute_agreement.py   per-model novel areas, agreement fields, and the
+                            continuous threshold sweep -> Table S8 data
+  d2_plot_agreement.py      Figs. S1 and S2
+  d3_top50_agreement.py     Figs. S3a-c; top-50 overlap table
+
+STAGE 6 - clustering (scripts/kmeans, then scripts/kmeans_region)
+  b1_compute_kmeans.py      global k-medoids partition (production K = 30;
+                            also run at other K for the sweep) -> the
+                            results/kmedoids_global files
+  b2_table_kmeans.py        cluster summary table (Table S6 data)
+  b3_plot_kmeans.py         Fig. 5 (kmeans_panels_distance.png)
+  b4_kmeans_k_sweep.py      Fig. S11 (elbow); K-sweep and corridor-
+                            persistence tables
+  b7_restart_sensitivity.py Fig. S13; Table S5 data
+  r1_compute_kmeans_region.py    nine-window regional refits (K = 20) ->
+                            the results/kmedoids_regional files
+  r2_plot_kmeans_region.py  regional clip maps (sources of Fig. 6 and
+                            Figs. S15-S23), Fig. S14 (window reference map),
+                            Fig. S24 (global exits)
+
+STAGE 7 - manuscript display items (scripts/manuscript)
+  make_fig2_attribution.py       Fig. 2
+  make_fig3_koppen_flow.py       Fig. 3 and Fig. S9
+  make_fig4_novelty_geography.py Fig. 4
+  make_regional_sheets.py        Fig. 6 and Figs. S15-S23 (composes the
+                                 r2 clip maps; needs the b3 Fig. 5 panel)
+  make_figS12_kmeans_k.py        Fig. S12 (needs b1 runs at K = 10/30/100)
+  make_figS28_robustness.py      Fig. S28
+  make_tableS6_kmeans_clusters.py  Table S6
+  figure_pdf.py                  helper producing the vector/300-dpi PDF
+                                 twins of the figures
+
+Fig. 1 is the n8 output; Fig. 5 is the b3 output; Table S10 is compiled from
+the borrowed-fit records written by w2/q2.
+
+--------------------------------------------------------------------------------
+RESULT FILES (results/)
+--------------------------------------------------------------------------------
+All files are CF-style NetCDF on the 0.5-degree ISIMIP land grid without
+Antarctica (65,797 cells), one file per scenario (SSP1-2.6, SSP2-4.5,
+SSP3-7.0), future window 2071-2100, historical window 1985-2014. Full
+provenance and definitions are in each file's global attributes.
+
+results/analogues/analogues_<scenario>_2071.2100.nc
+    The final analogue and novelty product of the study (w1 + w2 output):
+    the selected analogue of every land cell (latitude, longitude, indices),
+    the ensemble Wasserstein distance, the ensemble sigma dissimilarity under
+    the production quantile-matched null (novel climate where
+    sigma_dissimilarity > 2) with the log-transform-null companions (*_prln),
+    and the per-model distance and sigma fields.
+
+results/koppen_novelty/novel_koppen_<scenario>_2071.2100.nc
+    Koppen-Geiger classes of the present and future ensemble normals, the
+    novel-climate mask, and per-model novelty agreement.
+
+results/kmedoids_global/kmeans_<scenario>_2071.2100.nc
+    The production global k-medoids partition (K = 30) of the focal-analogue
+    displacement field: per-cell cluster membership and per-cluster
+    statistics with real-member core pairs (basis of Fig. 5 and Table S6).
+
+results/kmedoids_regional/kmeans_<scenario>_2071.2100.nc
+    The nine regional k-medoids refits (K = 20 per continental window;
+    basis of Fig. 6 and Figs. S15-S24).
